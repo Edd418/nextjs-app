@@ -1,12 +1,22 @@
-export default function HomePage() {
+// src/app/page.js
+import Link from "next/link";
+import "bulma/css/bulma.min.css"; // Import Bulma CSS
+
+export default function LandingPage() {
   return (
-    <main className="section">
-      <div className="container has-text-centered">
-        <h1 className="title is-1">Welcome to the NM Tafe Next.js App</h1>
-        <p className="subtitle">
-          Building modern applications with Next.js and Bulma
-        </p>
+    <section className="hero is-fullheight is-primary">
+      <div className="hero-body">
+        <div className="container has-text-centered">
+          <h1 className="title">Welcome to the NASA API Explorer</h1>
+          <h2 className="subtitle">
+            Discover amazing space data through NASA&quot;s API
+          </h2>
+
+          <Link href="/nasa-api" className="button is-link is-large">
+            Explore NASA API
+          </Link>
+        </div>
       </div>
-    </main>
+    </section>
   );
 }
