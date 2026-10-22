@@ -1,65 +1,52 @@
+import { Inter } from "next/font/google";
+import Link from "next/link";
 import "../styles/globals.css";
+
+const inter = Inter({ subsets: ["latin"] });
+
+export const metadata = {
+  title: "My Next App",
+  description: "Application to showcase our components",
+};
 
 export default function RootLayout({ children }) {
   return (
     <html lang="en">
-      <body>
-        {/* Navbar */}
-        <nav
-          className="navbar is-primary"
-          role="navigation"
-          aria-label="main navigation"
-        >
+      <body className={inter.className}>
+        {" "}
+        <header className="navbar is-primary">
           <div className="navbar-brand">
-            <a className="navbar-item" href="/">
-              <h1 className="title has-text-white">My Next.js App</h1>
-            </a>
+            <Link href="/" className="navbar-item title has-text-white">
+              Home
+            </Link>
+            {/* <a className="navbar-item" href="/">
+              <h1 className="title has-text-white">Our NextJS Site</h1>
+            </a> */}
           </div>
-
           <div className="navbar-menu">
             <div className="navbar-start">
-              <a className="navbar-item" href="/">
+              <Link href="/" className="navbar-item">
                 Home
-              </a>
+              </Link>
+              {/* <a className="navbar-item" href="/">
+                Home
+              </a> */}
+              <Link href="/nasa-api" className="navbar-item">
+                Explore NASA API
+              </Link>
+              {/* <a className="navbar-item" href="/nasa-api/items">
+                NASA APOD
+              </a> */}
             </div>
           </div>
-        </nav>
-
-        {/* Main content section */}
-        <section className="section">
-          <div className="container">
-            {children} {/* This will render the children (pages) */}
-          </div>
-        </section>
-
-        {/* Footer */}
+        </header>
+        {children}
         <footer className="footer">
           <div className="content has-text-centered">
-            <p>
-              © 2026 <strong>My Next.js App</strong>. Built with Next.js and
-              Bulma.
-            </p>
+            <p>© 2026 NASA APOD Viewer Global Layout</p>
           </div>
         </footer>
       </body>
     </html>
   );
 }
-
-export const metadata = {
-  title: "NM Tafe Next.js App",
-  description: "A modern application built with Next.js and Bulma",
-  openGraph: {
-    title: "My Next.js App",
-    description: "A modern web application built with Next.js",
-    images: [
-      {
-        url: "/logo.png",
-        width: 800,
-        height: 600,
-        alt: "App Logo",
-      },
-    ],
-    siteName: "My Next.js App",
-  },
-};
