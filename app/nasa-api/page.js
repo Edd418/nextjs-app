@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 
-// import ApodForm from "../components/ApodForm";
+import ApodForm from "../components/ApodForm";
 import ApodContent from "../components/ApodContent";
 import "bulma/css/bulma.min.css";
 import "../../styles/globals.css";
@@ -45,8 +45,8 @@ const NasaApi = () => {
       <section className="section">
         <div className="container">
           <h1 className="title">NASA Astronomy Picture of the Day</h1>
-          {/* <ApodForm fetchApodData={fetchApodData} />
-          {error && <p className="has-text-danger">{error}</p>} */}
+          <ApodForm fetchApodData={fetchApodData} />
+          {error && <p className="has-text-danger">{error}</p>}
           <ApodContent apodData={apodData} />
         </div>
       </section>
