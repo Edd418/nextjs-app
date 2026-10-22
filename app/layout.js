@@ -45,3 +45,21 @@ export default function RootLayout({ children }) {
     </html>
   );
 }
+
+export const metadata = {
+  title: "NM Tafe Next.js App",
+  description: "A modern application built with Next.js and Bulma",
+  openGraph: {
+    title: "My Next.js App",
+    description: "A modern web application built with Next.js",
+    images: [
+      {
+        url: "/logo.png",
+        width: 800,
+        height: 600,
+        alt: "App Logo",
+      },
+    ],
+    siteName: "My Next.js App",
+  },
+};
