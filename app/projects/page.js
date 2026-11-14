@@ -2,11 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import api from "@/lib/api";
+import api, { apiError, pollForSync, responseItems } from "@/lib/api";
 import ConfirmModal from "../components/ConfirmModal";
 import EditModal from "../components/EditModal";
-
-const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const initialForm = {
   name: "",
@@ -53,6 +51,7 @@ function ProjectFormFields({ form, setForm }) {
 export default function ProjectsPage() {
   const [projects, setProjects] = useState([]);
   const [createForm, setCreateForm] = useState(initialForm);
+  const [creating, setCreating] = useState(false);
 
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(initialForm);
@@ -64,40 +63,43 @@ export default function ProjectsPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
 
-  const fetchProjects = (message = "") => {
-    return api
-      .get("/projects")
-      .then((res) => {
-        setProjects(res.data.data || res.data);
-        if (message) {
-          setSuccess(message);
-        }
-        setError(null);
-      })
-      .catch((err) => {
-        setError(err.message);
-        setSuccess("");
-      });
+  const fetchProjects = async () => {
+    try {
+      const res = await api.get("/projects", { params: { _t: Date.now() } });
+      setProjects(responseItems(res));
+      setError(null);
+    } catch (err) {
+      setError(apiError(err));
+    }
   };
 
   useEffect(() => {
     fetchProjects();
   }, []);
 
-  const handleCreate = (e) => {
+  const handleCreate = async (e) => {
     e.preventDefault();
-    api
-      .post("/projects", createForm)
-      .then(() => {
-        return fetchProjects("Project created successfully.");
-      })
-      .then(() => {
-        setCreateForm(initialForm);
-      })
-      .catch((err) => {
-        setError(err.message);
-        setSuccess("");
-      });
+    const previousProjects = [...projects];
+
+    setCreating(true);
+    try {
+      await api.post("/projects", createForm);
+      setProjects((prev) => [
+        { id: `pending-${Date.now()}`, ...createForm },
+        ...prev,
+      ]);
+      setCreateForm(initialForm);
+      setSuccess("Project created successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/projects", previousProjects);
+      if (synced) setProjects(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setCreating(false);
+    }
   };
 
   const openEditModal = (project) => {
@@ -108,43 +110,52 @@ export default function ProjectsPage() {
     setEditTarget(project);
   };
 
-  const handleUpdate = (e) => {
+  const handleUpdate = async (e) => {
     e.preventDefault();
     if (!editTarget) return;
 
+    const targetId = editTarget.id;
+    const previousProjects = [...projects];
+
     setUpdating(true);
-    api
-      .put(`/projects/${editTarget.id}`, editForm)
-      .then(() => {
-        return fetchProjects("Project updated successfully.");
-      })
-      .then(() => {
-        setEditTarget(null);
-      })
-      .catch((err) => {
-        setError(err.message);
-        setSuccess("");
-      })
-      .finally(() => {
-        setUpdating(false);
-      });
+    try {
+      await api.put(`/projects/${targetId}`, editForm);
+      setProjects((prev) =>
+        prev.map((p) => (p.id === targetId ? { ...p, ...editForm } : p)),
+      );
+      setEditTarget(null);
+      setSuccess("Project updated successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/projects", previousProjects);
+      if (synced) setProjects(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setUpdating(false);
+    }
   };
 
   const confirmDelete = async () => {
     if (!deleteTarget) return;
 
+    const targetId = deleteTarget.id;
+    const previousProjects = [...projects];
+
     setDeleting(true);
     try {
-      await api.delete(`/projects/${deleteTarget.id}`);
-      setProjects((prev) =>
-        prev.filter((project) => project.id !== deleteTarget.id),
-      );
+      await api.delete(`/projects/${targetId}`);
+      setProjects((prev) => prev.filter((p) => p.id !== targetId));
       setDeleteTarget(null);
-      await fetchProjects("Project deleted successfully.");
-      await wait(200);
+      setSuccess("Project deleted successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/projects", previousProjects);
+      if (synced) setProjects(synced);
     } catch (err) {
       setDeleteTarget(null);
-      setError(err.message);
+      setError(apiError(err));
       setSuccess("");
     } finally {
       setDeleting(false);
@@ -194,9 +205,10 @@ export default function ProjectsPage() {
           <div className="flex flex-wrap gap-3">
             <button
               type="submit"
-              className="button-primary hover:button-primary-hover"
+              disabled={creating}
+              className="button-primary hover:button-primary-hover disabled:opacity-50"
             >
-              Add Project
+              {creating ? "Adding..." : "Add Project"}
             </button>
           </div>
         </form>
