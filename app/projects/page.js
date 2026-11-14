@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import api from "@/lib/api";
+import ConfirmModal from "../components/ConfirmModal";
 import EditModal from "../components/EditModal";
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -56,6 +57,9 @@ export default function ProjectsPage() {
   const [editTarget, setEditTarget] = useState(null);
   const [editForm, setEditForm] = useState(initialForm);
   const [updating, setUpdating] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
@@ -126,16 +130,24 @@ export default function ProjectsPage() {
       });
   };
 
-  const handleDelete = async (id) => {
-    if (!confirm("Are you sure you want to delete this project?")) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    setDeleting(true);
     try {
-      await api.delete(`/projects/${id}`);
-      setProjects((prev) => prev.filter((project) => project.id !== id));
+      await api.delete(`/projects/${deleteTarget.id}`);
+      setProjects((prev) =>
+        prev.filter((project) => project.id !== deleteTarget.id),
+      );
+      setDeleteTarget(null);
       await fetchProjects("Project deleted successfully.");
       await wait(200);
     } catch (err) {
+      setDeleteTarget(null);
       setError(err.message);
       setSuccess("");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -195,7 +207,8 @@ export default function ProjectsPage() {
               Current projects
             </p>
             <p className="mt-1 text-sm leading-6 text-slate-600">
-              Select a project to view details or edit it from this list.
+              Select a project to view details, or edit and delete from this
+              list.
             </p>
           </div>
 
@@ -234,7 +247,7 @@ export default function ProjectsPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleDelete(project.id)}
+                      onClick={() => setDeleteTarget(project)}
                       className="rounded-[0.75rem] bg-rose-100 px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-200"
                     >
                       Delete
@@ -259,6 +272,20 @@ export default function ProjectsPage() {
       >
         <ProjectFormFields form={editForm} setForm={setEditForm} />
       </EditModal>
+
+      <ConfirmModal
+        open={Boolean(deleteTarget)}
+        title="Delete project?"
+        description={
+          deleteTarget
+            ? `Are you sure you want to delete "${deleteTarget.name}"? This action cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete Project"
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </section>
   );
 }
