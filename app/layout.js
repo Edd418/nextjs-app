@@ -6,13 +6,18 @@ const navigation_links = [
   { href: "/", label: "Home" },
   { href: "/users", label: "Users" },
   { href: "/projects", label: "Projects" },
-  { href: "/nasa-api", label: "NASA API" },
+  { href: "/tasks", label: "Tasks" },
+  { href: "/checklist-items", label: "Checklist Items" },
+  { href: "/milestones", label: "Milestones" },
+  { href: "/tags", label: "Tags" },
+  { href: "/attachments", label: "Attachments" },
+  { href: "/comments", label: "Comments" },
   { href: "/about", label: "About" },
 ];
 
 export const metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000"
+    process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000",
   ),
   title: "API Integrated Next.js App",
   description: "A Next.js frontend for users, projects, and NASA API pages.",
