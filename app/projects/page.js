@@ -63,18 +63,24 @@ export default function ProjectsPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
 
-  const fetchProjects = async () => {
-    try {
-      const res = await api.get("/projects", { params: { _t: Date.now() } });
-      setProjects(responseItems(res));
-      setError(null);
-    } catch (err) {
-      setError(apiError(err));
-    }
-  };
-
   useEffect(() => {
-    fetchProjects();
+    let active = true;
+
+    api
+      .get("/projects", { params: { _t: Date.now() } })
+      .then((res) => {
+        if (!active) return;
+        setProjects(responseItems(res));
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(apiError(err));
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleCreate = async (e) => {
