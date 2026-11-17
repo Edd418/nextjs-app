@@ -154,3 +154,261 @@ function usePaginatedRelation(relation, open, page, search) {
 
   return { visibleOptions, cachedById, hasNext, loading };
 }
+
+function useFloatingDropdown(open, triggerRef, popoverRef, onClose) {
+  const [coords, setCoords] = useState(null);
+
+  const updatePosition = useCallback(() => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const estimatedHeight = 310;
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const openUpward = spaceBelow < estimatedHeight && spaceAbove > spaceBelow;
+
+    setCoords({
+      left: rect.left,
+      width: rect.width,
+      ...(openUpward
+        ? { bottom: window.innerHeight - rect.top + 6, top: "auto" }
+        : { top: rect.bottom + 6, bottom: "auto" }),
+    });
+  }, [triggerRef]);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const frameId = window.requestAnimationFrame(updatePosition);
+
+    const handleClickOutside = (event) => {
+      if (
+        !triggerRef.current?.contains(event.target) &&
+        !popoverRef.current?.contains(event.target)
+      ) {
+        onClose();
+      }
+    };
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+
+    window.addEventListener("resize", updatePosition);
+    window.addEventListener("scroll", updatePosition, true);
+    document.addEventListener("mousedown", handleClickOutside);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      window.cancelAnimationFrame(frameId);
+      window.removeEventListener("resize", updatePosition);
+      window.removeEventListener("scroll", updatePosition, true);
+      document.removeEventListener("mousedown", handleClickOutside);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [open, triggerRef, popoverRef, onClose, updatePosition]);
+
+  return open ? coords : null;
+}
+
+function ForeignKeySelectInner({ field, relation, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const triggerRef = useRef(null);
+  const popoverRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  const close = useCallback(() => setOpen(false), []);
+  const coords = useFloatingDropdown(open, triggerRef, popoverRef, close);
+  const { visibleOptions, cachedById, hasNext, loading } = usePaginatedRelation(
+    relation,
+    open,
+    page,
+    search,
+  );
+
+  useEffect(() => {
+    if (open) {
+      const timer = window.setTimeout(() => searchInputRef.current?.focus(), 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open]);
+
+  const selectedItem = value ? cachedById[String(value)] : null;
+  const placeholder = `Select ${(field?.key || relation).replaceAll("_", " ")}`;
+
+  return (
+    <div className="relative">
+      <input
+        type="text"
+        tabIndex={-1}
+        aria-hidden="true"
+        required={Boolean(field?.required)}
+        value={value ?? ""}
+        onChange={() => {}}
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-0 opacity-0"
+      />
+
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="flex w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-left text-sm transition hover:border-slate-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+      >
+        <div className="min-w-0 flex-1">
+          {value ? (
+            <div className="truncate">
+              <span className="font-medium text-slate-950">
+                {selectedItem ? displayName(selectedItem) : "Selected record"}
+              </span>
+              <span className="ml-2 font-mono text-xs text-slate-500">
+                {value}
+              </span>
+            </div>
+          ) : (
+            <span className="text-slate-400">{placeholder}</span>
+          )}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {value && !field?.required && (
+            <span
+              role="button"
+              tabIndex={0}
+              onClick={(event) => {
+                event.stopPropagation();
+                onChange("");
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.stopPropagation();
+                  onChange("");
+                }
+              }}
+              className="rounded px-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              title="Clear selection"
+            >
+              &times;
+            </span>
+          )}
+          <svg
+            className={`h-4 w-4 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
+            viewBox="0 0 20 20"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path
+              fillRule="evenodd"
+              d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+              clipRule="evenodd"
+            />
+          </svg>
+        </div>
+      </button>
+
+      {open &&
+        coords &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            style={{
+              position: "fixed",
+              left: coords.left,
+              width: coords.width,
+              top: coords.top,
+              bottom: coords.bottom,
+            }}
+            className="z-[60] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+          >
+            <div className="border-b border-slate-100 bg-slate-50/70 p-2">
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder={`Search ${relation} by name or ID...`}
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+              />
+            </div>
+
+            <div className="max-h-52 divide-y divide-slate-100 overflow-y-auto">
+              {loading ? (
+                <p className="px-3 py-6 text-center text-xs text-slate-500">
+                  Loading {relation}...
+                </p>
+              ) : visibleOptions.length === 0 ? (
+                <p className="px-3 py-6 text-center text-xs text-slate-500">
+                  No matching {relation} found.
+                </p>
+              ) : (
+                visibleOptions.map((item) => {
+                  const isSelected = String(item.id) === String(value);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        onChange(item.id);
+                        setOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition ${
+                        isSelected
+                          ? "bg-teal-50 text-teal-950"
+                          : "hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium text-slate-900">
+                          {displayName(item)}
+                        </p>
+                        <p className="truncate font-mono text-[11px] text-slate-500">
+                          {item.id}
+                        </p>
+                      </div>
+                      {isSelected && (
+                        <span className="shrink-0 text-xs font-semibold text-teal-700">
+                          Selected
+                        </span>
+                      )}
+                    </button>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-3 py-2 text-xs text-slate-600">
+              <span>Page {page}</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={page === 1 || loading}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="rounded border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNext || loading}
+                  onClick={() => setPage((current) => current + 1)}
+                  className="rounded border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
+
+export function ForeignKeySelect(props) {
+  return <ForeignKeySelectInner key={props.relation} {...props} />;
+}
