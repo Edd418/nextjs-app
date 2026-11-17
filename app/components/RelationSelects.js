@@ -412,3 +412,209 @@ function ForeignKeySelectInner({ field, relation, value, onChange }) {
 export function ForeignKeySelect(props) {
   return <ForeignKeySelectInner key={props.relation} {...props} />;
 }
+
+export function ForeignKeyMultiSelect({ relation, value = [], onChange }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const triggerRef = useRef(null);
+  const popoverRef = useRef(null);
+  const searchInputRef = useRef(null);
+
+  const close = useCallback(() => setOpen(false), []);
+  const coords = useFloatingDropdown(open, triggerRef, popoverRef, close);
+  const { visibleOptions, cachedById, hasNext, loading } = usePaginatedRelation(
+    relation,
+    open,
+    page,
+    search,
+  );
+
+  useEffect(() => {
+    if (open) {
+      const timer = window.setTimeout(() => searchInputRef.current?.focus(), 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open]);
+
+  const selectedIds = Array.isArray(value) ? value : [];
+
+  const toggleId = (id) => {
+    if (selectedIds.includes(id)) {
+      onChange(selectedIds.filter((item) => item !== id));
+    } else {
+      onChange([...selectedIds, id]);
+    }
+  };
+
+  return (
+    <div className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-expanded={open}
+        className="flex min-h-[42px] w-full items-center justify-between gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-left text-sm transition hover:border-slate-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+      >
+        <div className="flex flex-1 flex-wrap gap-1.5">
+          {selectedIds.length === 0 ? (
+            <span className="text-slate-400">Select {relation}...</span>
+          ) : (
+            selectedIds.map((id) => {
+              const match = cachedById[String(id)];
+              return (
+                <span
+                  key={id}
+                  className="inline-flex items-center gap-1 rounded-full border border-teal-200 bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-800"
+                >
+                  {match?.color && (
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: match.color }}
+                    />
+                  )}
+                  <span>{match ? displayName(match) : id}</span>
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      toggleId(id);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.stopPropagation();
+                        toggleId(id);
+                      }
+                    }}
+                    className="ml-0.5 text-teal-600 hover:text-teal-950"
+                  >
+                    &times;
+                  </span>
+                </span>
+              );
+            })
+          )}
+        </div>
+
+        <svg
+          className={`h-4 w-4 shrink-0 text-slate-500 transition-transform ${open ? "rotate-180" : ""}`}
+          viewBox="0 0 20 20"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <path
+            fillRule="evenodd"
+            d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z"
+            clipRule="evenodd"
+          />
+        </svg>
+      </button>
+
+      {open &&
+        coords &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={popoverRef}
+            style={{
+              position: "fixed",
+              left: coords.left,
+              width: coords.width,
+              top: coords.top,
+              bottom: coords.bottom,
+            }}
+            className="z-[60] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl"
+          >
+            <div className="border-b border-slate-100 bg-slate-50/70 p-2">
+              <input
+                ref={searchInputRef}
+                type="text"
+                placeholder={`Search ${relation} by name or ID...`}
+                value={search}
+                onChange={(event) => {
+                  setSearch(event.target.value);
+                  setPage(1);
+                }}
+                className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500"
+              />
+            </div>
+
+            <div className="max-h-52 divide-y divide-slate-100 overflow-y-auto">
+              {loading ? (
+                <p className="px-3 py-6 text-center text-xs text-slate-500">
+                  Loading {relation}...
+                </p>
+              ) : visibleOptions.length === 0 ? (
+                <p className="px-3 py-6 text-center text-xs text-slate-500">
+                  No matching {relation} found.
+                </p>
+              ) : (
+                visibleOptions.map((item) => {
+                  const checked = selectedIds.includes(item.id);
+                  return (
+                    <label
+                      key={item.id}
+                      className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2 transition ${
+                        checked ? "bg-teal-50/70" : "hover:bg-slate-50"
+                      }`}
+                    >
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleId(item.id)}
+                          className="h-4 w-4 rounded border-slate-300 text-teal-700 focus:ring-teal-500"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            {item.color && (
+                              <span
+                                className="h-2.5 w-2.5 shrink-0 rounded-full border border-slate-300"
+                                style={{ backgroundColor: item.color }}
+                              />
+                            )}
+                            <p className="truncate text-sm font-medium text-slate-900">
+                              {displayName(item)}
+                            </p>
+                          </div>
+                          <p className="truncate font-mono text-[11px] text-slate-500">
+                            {item.id}
+                          </p>
+                        </div>
+                      </div>
+                    </label>
+                  );
+                })
+              )}
+            </div>
+
+            <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50/70 px-3 py-2 text-xs text-slate-600">
+              <span>
+                Page {page} &middot; {selectedIds.length} selected
+              </span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={page === 1 || loading}
+                  onClick={() => setPage((current) => Math.max(1, current - 1))}
+                  className="rounded border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  disabled={!hasNext || loading}
+                  onClick={() => setPage((current) => current + 1)}
+                  className="rounded border border-slate-200 bg-white px-2 py-1 font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
