@@ -132,18 +132,24 @@ export default function TasksPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
 
-  const fetchTasks = async () => {
-    try {
-      const res = await api.get("/tasks", { params: { _t: Date.now() } });
-      setTasks(responseItems(res));
-      setError(null);
-    } catch (err) {
-      setError(apiError(err));
-    }
-  };
-
   useEffect(() => {
-    fetchTasks();
+    let active = true;
+
+    api
+      .get("/tasks", { params: { _t: Date.now() } })
+      .then((res) => {
+        if (!active) return;
+        setTasks(responseItems(res));
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(apiError(err));
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleCreate = async (e) => {
