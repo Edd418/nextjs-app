@@ -54,3 +54,131 @@ function ChecklistItemFormFields({ form, setForm }) {
     </>
   );
 }
+
+export default function ChecklistItemsPage() {
+  const [items, setItems] = useState([]);
+  const [createForm, setCreateForm] = useState(initialForm);
+  const [creating, setCreating] = useState(false);
+
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState(initialForm);
+  const [updating, setUpdating] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState("");
+
+  const fetchChecklistItems = async () => {
+    try {
+      const res = await api.get("/checklist-items", {
+        params: { _t: Date.now() },
+      });
+      setItems(responseItems(res));
+      setError(null);
+    } catch (err) {
+      setError(apiError(err));
+    }
+  };
+
+  useEffect(() => {
+    fetchChecklistItems();
+  }, []);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    const previousItems = [...items];
+    const payload = {
+      ...createForm,
+      completed: Boolean(createForm.completed),
+    };
+
+    setCreating(true);
+    try {
+      await api.post("/checklist-items", payload);
+      setItems((prev) => [
+        { id: `pending-${Date.now()}`, ...payload },
+        ...prev,
+      ]);
+      setCreateForm(initialForm);
+      setSuccess("Checklist item created successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/checklist-items", previousItems);
+      if (synced) setItems(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const openEditModal = (item) => {
+    setEditForm({
+      task_id: item.task?.id ?? item.task_id ?? "",
+      label: item.label ?? "",
+      completed: Boolean(item.completed),
+    });
+    setEditTarget(item);
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+
+    const targetId = editTarget.id;
+    const previousItems = [...items];
+    const payload = {
+      ...editForm,
+      completed: Boolean(editForm.completed),
+    };
+
+    setUpdating(true);
+    try {
+      await api.put(`/checklist-items/${targetId}`, payload);
+      setItems((prev) =>
+        prev.map((item) =>
+          item.id === targetId ? { ...item, ...payload } : item,
+        ),
+      );
+      setEditTarget(null);
+      setSuccess("Checklist item updated successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/checklist-items", previousItems);
+      if (synced) setItems(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    const targetId = deleteTarget.id;
+    const previousItems = [...items];
+
+    setDeleting(true);
+    try {
+      await api.delete(`/checklist-items/${targetId}`);
+      setItems((prev) => prev.filter((item) => item.id !== targetId));
+      setDeleteTarget(null);
+      setSuccess("Checklist item deleted successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/checklist-items", previousItems);
+      if (synced) setItems(synced);
+    } catch (err) {
+      setDeleteTarget(null);
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setDeleting(false);
+    }
+  };
+}
