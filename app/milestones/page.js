@@ -105,3 +105,139 @@ function MilestoneFormFields({ form, setForm }) {
     </>
   );
 }
+
+export default function MilestonesPage() {
+  const [milestones, setMilestones] = useState([]);
+  const [createForm, setCreateForm] = useState(initialForm);
+  const [creating, setCreating] = useState(false);
+
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState(initialForm);
+  const [updating, setUpdating] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState("");
+
+  const fetchMilestones = async () => {
+    try {
+      const res = await api.get("/milestones", { params: { _t: Date.now() } });
+      setMilestones(responseItems(res));
+      setError(null);
+    } catch (err) {
+      setError(apiError(err));
+    }
+  };
+
+  useEffect(() => {
+    fetchMilestones();
+  }, []);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    const previousMilestones = [...milestones];
+    const payload = {
+      ...createForm,
+      completed_at: createForm.completed_at || null,
+    };
+
+    setCreating(true);
+    try {
+      await api.post("/milestones", payload);
+      setMilestones((prev) => [
+        { id: `pending-${Date.now()}`, ...payload },
+        ...prev,
+      ]);
+      setCreateForm(initialForm);
+      setSuccess("Milestone created successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/milestones", previousMilestones);
+      if (synced) setMilestones(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const openEditModal = (milestone) => {
+    setEditForm({
+      project_id: milestone.project?.id ?? milestone.project_id ?? "",
+      workspace_id:
+        milestone.workspace?.id ??
+        milestone.workspace_id ??
+        DEFAULT_WORKSPACE_ID,
+      title: milestone.title ?? "",
+      description: milestone.description ?? "",
+      due_date:
+        typeof milestone.due_date === "string"
+          ? milestone.due_date.slice(0, 10)
+          : "",
+      completed_at:
+        typeof milestone.completed_at === "string"
+          ? milestone.completed_at.slice(0, 16)
+          : "",
+    });
+    setEditTarget(milestone);
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+
+    const targetId = editTarget.id;
+    const previousMilestones = [...milestones];
+    const payload = {
+      ...editForm,
+      completed_at: editForm.completed_at || null,
+    };
+
+    setUpdating(true);
+    try {
+      await api.put(`/milestones/${targetId}`, payload);
+      setMilestones((prev) =>
+        prev.map((m) => (m.id === targetId ? { ...m, ...payload } : m)),
+      );
+      setEditTarget(null);
+      setSuccess("Milestone updated successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/milestones", previousMilestones);
+      if (synced) setMilestones(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    const targetId = deleteTarget.id;
+    const previousMilestones = [...milestones];
+
+    setDeleting(true);
+    try {
+      await api.delete(`/milestones/${targetId}`);
+      setMilestones((prev) => prev.filter((m) => m.id !== targetId));
+      setDeleteTarget(null);
+      setSuccess("Milestone deleted successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/milestones", previousMilestones);
+      if (synced) setMilestones(synced);
+    } catch (err) {
+      setDeleteTarget(null);
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setDeleting(false);
+    }
+  };
+}
