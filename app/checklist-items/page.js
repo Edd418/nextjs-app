@@ -83,7 +83,23 @@ export default function ChecklistItemsPage() {
   };
 
   useEffect(() => {
-    fetchChecklistItems();
+    let active = true;
+
+    api
+      .get("/checklist-items", { params: { _t: Date.now() } })
+      .then((res) => {
+        if (!active) return;
+        setItems(responseItems(res));
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(apiError(err));
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleCreate = async (e) => {

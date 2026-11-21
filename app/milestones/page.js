@@ -132,7 +132,23 @@ export default function MilestonesPage() {
   };
 
   useEffect(() => {
-    fetchMilestones();
+    let active = true;
+
+    api
+      .get("/milestones", { params: { _t: Date.now() } })
+      .then((res) => {
+        if (!active) return;
+        setMilestones(responseItems(res));
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(apiError(err));
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleCreate = async (e) => {
