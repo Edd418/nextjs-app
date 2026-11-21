@@ -78,3 +78,118 @@ function TagFormFields({ form, setForm }) {
     </>
   );
 }
+
+export default function TagsPage() {
+  const [tags, setTags] = useState([]);
+  const [createForm, setCreateForm] = useState(initialForm);
+  const [creating, setCreating] = useState(false);
+
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState(initialForm);
+  const [updating, setUpdating] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState("");
+
+  const fetchTags = async () => {
+    try {
+      const res = await api.get("/tags", { params: { _t: Date.now() } });
+      setTags(responseItems(res));
+      setError(null);
+    } catch (err) {
+      setError(apiError(err));
+    }
+  };
+
+  useEffect(() => {
+    fetchTags();
+  }, []);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    const previousTags = [...tags];
+
+    setCreating(true);
+    try {
+      await api.post("/tags", createForm);
+      setTags((prev) => [
+        { id: `pending-${Date.now()}`, ...createForm },
+        ...prev,
+      ]);
+      setCreateForm(initialForm);
+      setSuccess("Tag created successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/tags", previousTags);
+      if (synced) setTags(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const openEditModal = (tag) => {
+    setEditForm({
+      name: tag.name ?? "",
+      color: tag.color ?? "",
+    });
+    setEditTarget(tag);
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+
+    const targetId = editTarget.id;
+    const previousTags = [...tags];
+
+    setUpdating(true);
+    try {
+      await api.put(`/tags/${targetId}`, editForm);
+      setTags((prev) =>
+        prev.map((t) => (t.id === targetId ? { ...t, ...editForm } : t)),
+      );
+      setEditTarget(null);
+      setSuccess("Tag updated successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/tags", previousTags);
+      if (synced) setTags(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    const targetId = deleteTarget.id;
+    const previousTags = [...tags];
+
+    setDeleting(true);
+    try {
+      await api.delete(`/tags/${targetId}`);
+      setTags((prev) => prev.filter((t) => t.id !== targetId));
+      setDeleteTarget(null);
+      setSuccess("Tag deleted successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/tags", previousTags);
+      if (synced) setTags(synced);
+    } catch (err) {
+      setDeleteTarget(null);
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setDeleting(false);
+    }
+  };
+}
