@@ -105,7 +105,23 @@ export default function TagsPage() {
   };
 
   useEffect(() => {
-    fetchTags();
+    let active = true;
+
+    api
+      .get("/tags", { params: { _t: Date.now() } })
+      .then((res) => {
+        if (!active) return;
+        setTags(responseItems(res));
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(apiError(err));
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleCreate = async (e) => {
