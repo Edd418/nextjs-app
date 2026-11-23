@@ -98,3 +98,164 @@ function AttachmentFormFields({ form, setForm, isEditing = false }) {
     </>
   );
 }
+
+export default function AttachmentsPage() {
+  const [attachments, setAttachments] = useState([]);
+  const [createForm, setCreateForm] = useState(initialForm);
+  const [creating, setCreating] = useState(false);
+
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState(initialForm);
+  const [updating, setUpdating] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState("");
+
+  const fetchAttachments = async () => {
+    try {
+      const res = await api.get("/attachments", {
+        params: { _t: Date.now() },
+      });
+      setAttachments(responseItems(res));
+      setError(null);
+    } catch (err) {
+      setError(apiError(err));
+    }
+  };
+
+  useEffect(() => {
+    let active = true;
+
+    api
+      .get("/attachments", { params: { _t: Date.now() } })
+      .then((res) => {
+        if (!active) return;
+        setAttachments(responseItems(res));
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(apiError(err));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    const previousAttachments = [...attachments];
+
+    setCreating(true);
+    try {
+      await api.post("/attachments", createForm);
+      setAttachments((prev) => [
+        { id: `pending-${Date.now()}`, ...createForm },
+        ...prev,
+      ]);
+      setCreateForm(initialForm);
+      setSuccess("Attachment created successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/attachments", previousAttachments);
+      if (synced) setAttachments(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const openEditModal = (attachment) => {
+    setEditForm({
+      attachmentable_type:
+        normalizeType(
+          attachment.attachmentable_type ?? attachment.attachmentable?.type,
+        ) || "task",
+      attachmentable_id:
+        attachment.attachmentable_id ?? attachment.attachmentable?.id ?? "",
+      uploaded_by: attachment.uploaded_by?.id ?? attachment.uploaded_by ?? "",
+      file_path: attachment.file_path ?? "",
+    });
+    setEditTarget(attachment);
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+
+    const targetId = editTarget.id;
+    const previousAttachments = [...attachments];
+    const payload = {
+      uploaded_by: editForm.uploaded_by,
+      file_path: editForm.file_path,
+      ...(editForm.attachmentable_id
+        ? {
+            attachmentable_type: editForm.attachmentable_type,
+            attachmentable_id: editForm.attachmentable_id,
+          }
+        : {}),
+    };
+
+    setUpdating(true);
+    try {
+      await api.put(`/attachments/${targetId}`, payload);
+      setAttachments((prev) =>
+        prev.map((item) =>
+          item.id === targetId
+            ? {
+                ...item,
+                file_path: payload.file_path,
+                uploaded_by:
+                  typeof item.uploaded_by === "object" &&
+                  item.uploaded_by?.id === payload.uploaded_by
+                    ? item.uploaded_by
+                    : payload.uploaded_by,
+              }
+            : item,
+        ),
+      );
+      setEditTarget(null);
+      setSuccess("Attachment updated successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/attachments", previousAttachments);
+      if (synced) setAttachments(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    const targetId = deleteTarget.id;
+    const previousAttachments = [...attachments];
+
+    setDeleting(true);
+    try {
+      await api.delete(`/attachments/${targetId}`);
+      setAttachments((prev) => prev.filter((item) => item.id !== targetId));
+      setDeleteTarget(null);
+      setSuccess("Attachment deleted successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/attachments", previousAttachments);
+      if (synced) setAttachments(synced);
+    } catch (err) {
+      setDeleteTarget(null);
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setDeleting(false);
+    }
+  };
+}
