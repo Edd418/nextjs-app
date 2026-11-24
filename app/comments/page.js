@@ -85,3 +85,138 @@ function CommentFormFields({ form, setForm, isEditing = false }) {
     </>
   );
 }
+
+export default function CommentsPage() {
+  const [comments, setComments] = useState([]);
+  const [createForm, setCreateForm] = useState(initialForm);
+  const [creating, setCreating] = useState(false);
+
+  const [editTarget, setEditTarget] = useState(null);
+  const [editForm, setEditForm] = useState(initialForm);
+  const [updating, setUpdating] = useState(false);
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    api
+      .get("/comments", { params: { _t: Date.now() } })
+      .then((res) => {
+        if (!active) return;
+        setComments(responseItems(res));
+        setError(null);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(apiError(err));
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    const previousComments = [...comments];
+
+    setCreating(true);
+    try {
+      await api.post("/comments", createForm);
+      setComments((prev) => [
+        { id: `pending-${Date.now()}`, ...createForm },
+        ...prev,
+      ]);
+      setCreateForm(initialForm);
+      setSuccess("Comment created successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/comments", previousComments);
+      if (synced) setComments(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setCreating(false);
+    }
+  };
+
+  const openEditModal = (comment) => {
+    setEditForm({
+      commentable_type:
+        normalizeType(comment.commentable_type ?? comment.commentable?.type) ||
+        "project",
+      commentable_id: comment.commentable_id ?? comment.commentable?.id ?? "",
+      content: comment.content ?? "",
+    });
+    setEditTarget(comment);
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    if (!editTarget) return;
+
+    const targetId = editTarget.id;
+    const previousComments = [...comments];
+    const payload = {
+      content: editForm.content,
+      ...(editForm.commentable_id
+        ? {
+            commentable_type: editForm.commentable_type,
+            commentable_id: editForm.commentable_id,
+          }
+        : {}),
+    };
+
+    setUpdating(true);
+    try {
+      await api.put(`/comments/${targetId}`, payload);
+      setComments((prev) =>
+        prev.map((item) =>
+          item.id === targetId ? { ...item, ...payload } : item,
+        ),
+      );
+      setEditTarget(null);
+      setSuccess("Comment updated successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/comments", previousComments);
+      if (synced) setComments(synced);
+    } catch (err) {
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+
+    const targetId = deleteTarget.id;
+    const previousComments = [...comments];
+
+    setDeleting(true);
+    try {
+      await api.delete(`/comments/${targetId}`);
+      setComments((prev) => prev.filter((item) => item.id !== targetId));
+      setDeleteTarget(null);
+      setSuccess("Comment deleted successfully.");
+      setError(null);
+
+      const synced = await pollForSync("/comments", previousComments);
+      if (synced) setComments(synced);
+    } catch (err) {
+      setDeleteTarget(null);
+      setError(apiError(err));
+      setSuccess("");
+    } finally {
+      setDeleting(false);
+    }
+  };
+}
