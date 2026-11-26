@@ -121,16 +121,6 @@ export default function MilestonesPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
 
-  const fetchMilestones = async () => {
-    try {
-      const res = await api.get("/milestones", { params: { _t: Date.now() } });
-      setMilestones(responseItems(res));
-      setError(null);
-    } catch (err) {
-      setError(apiError(err));
-    }
-  };
-
   useEffect(() => {
     let active = true;
 

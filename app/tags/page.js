@@ -94,16 +94,6 @@ export default function TagsPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
 
-  const fetchTags = async () => {
-    try {
-      const res = await api.get("/tags", { params: { _t: Date.now() } });
-      setTags(responseItems(res));
-      setError(null);
-    } catch (err) {
-      setError(apiError(err));
-    }
-  };
-
   useEffect(() => {
     let active = true;
 

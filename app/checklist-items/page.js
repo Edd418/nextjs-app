@@ -70,18 +70,6 @@ export default function ChecklistItemsPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
 
-  const fetchChecklistItems = async () => {
-    try {
-      const res = await api.get("/checklist-items", {
-        params: { _t: Date.now() },
-      });
-      setItems(responseItems(res));
-      setError(null);
-    } catch (err) {
-      setError(apiError(err));
-    }
-  };
-
   useEffect(() => {
     let active = true;
 

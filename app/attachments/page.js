@@ -114,18 +114,6 @@ export default function AttachmentsPage() {
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState("");
 
-  const fetchAttachments = async () => {
-    try {
-      const res = await api.get("/attachments", {
-        params: { _t: Date.now() },
-      });
-      setAttachments(responseItems(res));
-      setError(null);
-    } catch (err) {
-      setError(apiError(err));
-    }
-  };
-
   useEffect(() => {
     let active = true;
 
