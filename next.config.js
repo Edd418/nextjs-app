@@ -1,4 +1,5 @@
 const isGithubActions = Boolean(process.env.GITHUB_ACTIONS);
+const isStaticExport = isGithubActions || process.env.STATIC_EXPORT === "true";
 
 let assetPrefix = "";
 let basePath = "";
@@ -13,11 +14,10 @@ if (isGithubActions && process.env.GITHUB_REPOSITORY) {
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
-  output: "export",
+  ...(isStaticExport ? { output: "export", trailingSlash: true } : {}),
   images: {
     unoptimized: true,
   },
-  trailingSlash: true,
   assetPrefix,
   basePath,
 };
