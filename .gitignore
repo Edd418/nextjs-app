@@ -76,3 +76,6 @@ docker-compose.override.yml
 # Optional: Ignore local Next.js telemetry
 .next/trace
 .next/telemetry
+
+# Docs (all testing screenshot pngs)
+docs/**/*.png
