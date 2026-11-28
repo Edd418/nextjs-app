@@ -18,6 +18,9 @@ const nextConfig = {
   images: {
     unoptimized: true,
   },
+  experimental: {
+    cpus: 1,
+  },
   assetPrefix,
   basePath,
 };
